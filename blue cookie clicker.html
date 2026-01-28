@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Blue Cookie Clicker</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: linear-gradient(180deg, #0a4cff, #001f7a);
+        color: white;
+        overflow-x: hidden;
+    }
+
+    h1 {
+        text-align: center;
+        margin-top: 10px;
+    }
+
+    #game {
+        display: flex;
+        padding: 20px;
+        gap: 20px;
+    }
+
+    /* LEFT SIDE */
+    #left {
+        width: 35%;
+        text-align: center;
+    }
+
+    #cookie {
+        width: 260px;
+        height: 260px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #ffd9a0, #c97b2a);
+        margin: 20px auto;
+        cursor: pointer;
+        box-shadow: 0 0 40px rgba(255, 200, 100, 0.8);
+        transition: transform 0.1s;
+    }
+
+    #cookie:active {
+        transform: scale(0.92);
+    }
+
+    #cookies {
+        font-size: 28px;
+        font-weight: bold;
+    }
+
+    #cps {
+        font-size: 16px;
+        opacity: 0.9;
+    }
+
+    /* RIGHT SIDE */
+    #right {
+        width: 65%;
+        display: flex;
+        gap: 20px;
+    }
+
+    .panel {
+        background: rgba(0,0,0,0.35);
+        border-radius: 12px;
+        padding: 15px;
+        flex: 1;
+        overflow-y: auto;
+        max-height: 85vh;
+    }
+
+    .panel h2 {
+        margin-top: 0;
+        text-align: center;
+    }
+
+    .item {
+        background: rgba(255,255,255,0.08);
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+    }
+
+    .item:hover {
+        background: rgba(255,255,255,0.18);
+        transform: scale(1.02);
+    }
+
+    .item.disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    .item strong {
+        display: block;
+        font-size: 16px;
+    }
+
+    .small {
+        font-size: 13px;
+        opacity: 0.9;
+    }
+
+    footer {
+        text-align: center;
+        opacity: 0.6;
+        font-size: 12px;
+        padding-bottom: 10px;
+    }
+</style>
+</head>
+<body>
+
+<h1>🔵 Blue Cookie Clicker</h1>
+
+<div id="game">
+    <div id="left">
+        <div id="cookies">0 cookies</div>
+        <div id="cps">0 cookies per second</div>
+        <div id="cookie"></div>
+    </div>
+
+    <div id="right">
+        <div class="panel">
+            <h2>🏗️ Buildings</h2>
+            <div id="buildings"></div>
+        </div>
+
+        <div class="panel">
+            <h2>⬆️ Upgrades</h2>
+            <div id="upgrades"></div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    Autosaves every 5 seconds • Made with 💙
+</footer>
+
+<script>
+/* CORE GAME DATA */
+let cookies = 0;
+let totalCps = 0;
+let clickPower = 1;
+
+/* BUILDINGS */
+const buildings = [
+    { name: "Cursor", baseCost: 15, cps: 0.1, owned: 0 },
+    { name: "Grandma", baseCost: 100, cps: 1, owned: 0 },
+    { name: "Factory", baseCost: 1100, cps: 8, owned: 0 },
+    { name: "Laboratory", baseCost: 12000, cps: 47, owned: 0 },
+    { name: "Portal", baseCost: 130000, cps: 260, owned: 0 }
+];
+
+/* UPGRADES */
+const upgrades = [
+    { name: "Reinforced Clicks", cost: 100, effect() { clickPower *= 2; }, bought: false, desc: "Double cookies per click" },
+    { name: "Steel Cursors", cost: 500, effect() { buildings[0].cps *= 2; }, bought: false, desc: "Cursors are twice as strong" },
+    { name: "Grandma Union", cost: 2000, effect() { buildings[1].cps *= 2; }, bought: false, desc: "Grandmas work twice as fast" },
+    { name: "Factory Automation", cost: 10000, effect() { buildings[2].cps *= 2; }, bought: false, desc: "Factories produce double" },
+    { name: "Interdimensional Dough", cost: 75000, effect() { buildings.forEach(b => b.cps *= 1.5); }, bought: false, desc: "All buildings +50% CPS" }
+];
+
+/* ELEMENTS */
+const cookiesEl = document.getElementById("cookies");
+const cpsEl = document.getElementById("cps");
+const buildingsEl = document.getElementById("buildings");
+const upgradesEl = document.getElementById("upgrades");
+const cookieEl = document.getElementById("cookie");
+
+/* CLICK COOKIE */
+cookieEl.onclick = () => {
+    cookies += clickPower;
+    updateUI();
+};
+
+/* COST SCALING */
+function buildingCost(b) {
+    return Math.floor(b.baseCost * Math.pow(1.15, b.owned));
+}
+
+/* UPDATE UI */
+function updateUI() {
+    cookiesEl.textContent = Math.floor(cookies) + " cookies";
+    cpsEl.textContent = totalCps.toFixed(1) + " cookies per second";
+
+    buildingsEl.innerHTML = "";
+    buildings.forEach(b => {
+        const cost = buildingCost(b);
+        const div = document.createElement("div");
+        div.className = "item" + (cookies < cost ? " disabled" : "");
+        div.innerHTML = `
+            <strong>${b.name} (${b.owned})</strong>
+            <div class="small">Cost: ${cost}</div>
+            <div class="small">+${b.cps} CPS</div>
+        `;
+        div.onclick = () => {
+            cookies -= cost;
+            b.owned++;
+            recalcCps();
+            updateUI();
+        };
+        buildingsEl.appendChild(div);
+    });
+
+    upgradesEl.innerHTML = "";
+    upgrades.forEach(u => {
+        if (u.bought) return;
+        const div = document.createElement("div");
+        div.className = "item" + (cookies < u.cost ? " disabled" : "");
+        div.innerHTML = `
+            <strong>${u.name}</strong>
+            <div class="small">${u.desc}</div>
+            <div class="small">Cost: ${u.cost}</div>
+        `;
+        div.onclick = () => {
+            cookies -= u.cost;
+            u.effect();
+            u.bought = true;
+            recalcCps();
+            updateUI();
+        };
+        upgradesEl.appendChild(div);
+    });
+}
+
+/* CPS CALCULATION */
+function recalcCps() {
+    totalCps = 0;
+    buildings.forEach(b => {
+        totalCps += b.cps * b.owned;
+    });
+}
+
+/* GAME LOOP */
+setInterval(() => {
+    cookies += totalCps / 10;
+    updateUI();
+}, 100);
+
+/* AUTOSAVE */
+setInterval(() => {
+    localStorage.setItem("blueCookieSave", JSON.stringify({
+        cookies,
+        clickPower,
+        buildings,
+        upgrades
+    }));
+}, 5000);
+
+/* LOAD SAVE */
+const save = localStorage.getItem("blueCookieSave");
+if (save) {
+    const data = JSON.parse(save);
+    cookies = data.cookies;
+    clickPower = data.clickPower;
+    data.buildings.forEach((b, i) => buildings[i].owned = b.owned);
+    data.upgrades.forEach((u, i) => upgrades[i].bought = u.bought);
+    recalcCps();
+}
+
+updateUI();
+</script>
+
+</body>
+</html>
